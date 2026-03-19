@@ -1,0 +1,13 @@
+* {
+    font: "JetBrainsMonoNL Nerd Font Propo 12";
+
+    background:      {{base.background}}FF;
+    background-alt:  {{base.surface}}FF;
+    foreground:      {{base.foreground}}FF;
+    accent:          {{ui.border_soft}}FF;
+
+    highlight:        {{ansi.cyan}}FF;
+
+    active:          {{status.success}}FF;
+    urgent:          {{status.error}}FF;
+}

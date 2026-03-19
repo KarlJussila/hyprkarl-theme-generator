@@ -1,0 +1,57 @@
+theme[main_bg]       = "{{base.background}}"
+theme[title]         = "{{accent.secondary_bright}}"
+theme[hi_fg]         = "{{accent.secondary_soft}}"
+
+theme[selected_bg]   = "{{ui.panel}}"
+theme[selected_fg]   = "{{base.foreground}}"
+theme[inactive_fg]   = "{{bright.black}}"
+
+theme[cpu_box]       = "{{ui.border_inner}}"
+theme[mem_box]       = "{{ui.border_inner}}"
+theme[net_box]       = "{{ui.border_inner}}"
+theme[proc_box]      = "{{ui.border_inner}}"
+theme[div_line]      = "{{ui.border_inner}}"
+
+theme[graph_text]    = "{{bright.green}}"
+theme[proc_misc]     = "{{bright.green}}"
+
+# temperature gradient
+theme[temp_start]    = "{{base.background}}"
+theme[temp_mid]      = "{{ansi.yellow}}"
+theme[temp_end]      = "{{bright.yellow}}"
+
+# cpu
+theme[cpu_start]     = "{{ansi.red}}"
+theme[cpu_mid]       = "{{bright.red}}"
+theme[cpu_end]       = "{{bright.yellow}}"
+
+# memory
+theme[free_start]    = "{{ansi.black}}"
+theme[free_mid]      = "{{ansi.green}}"
+theme[free_end]      = "{{bright.green}}"
+
+theme[cached_start]  = "{{ansi.black}}"
+theme[cached_mid]    = "{{ansi.green}}"
+theme[cached_end]    = "{{bright.green}}"
+
+theme[available_start] = "{{ansi.black}}"
+theme[available_mid]   = "{{ansi.green}}"
+theme[available_end]   = "{{bright.green}}"
+
+theme[used_start]    = "{{ansi.blue}}"
+theme[used_mid]      = "{{bright.blue}}"
+theme[used_end]      = "{{bright.cyan}}"
+
+# network
+theme[download_start] = "{{ansi.blue}}"
+theme[download_mid]   = "{{bright.blue}}"
+theme[download_end]   = "{{ansi.yellow}}"
+
+theme[upload_start]   = "{{ansi.magenta}}"
+theme[upload_mid]     = "{{ansi.cyan}}"
+theme[upload_end]     = "{{bright.yellow}}"
+
+# process
+theme[process_start]  = "{{ansi.blue}}"
+theme[process_mid]    = "{{bright.blue}}"
+theme[process_end]    = "{{bright.cyan}}"
