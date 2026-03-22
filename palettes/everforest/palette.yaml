@@ -1,5 +1,5 @@
 base:
-  background: "#2D353B"
+  background: "#2d353b"
 
   layer0: "{{base.background}}"
   layer1: "#343F44"
@@ -11,37 +11,37 @@ base:
   surface: "{{base.layer2}}"
   surface_alt: "{{base.layer4}}"
 
-  foreground: "#D3C6AA"
+  foreground: "#d3c6aa"
   foreground_muted: "#9DA9A0"
   foreground_dim: "#7A8478"
 
 ansi:
-  black: "#343F44"   # color0
-  red: "#E67E80"     # color1
-  green: "#A7C080"   # color2
-  yellow: "#DBBC7F"  # color3
-  blue: "#7FBBB3"    # color4
-  magenta: "#D699B6" # color5
-  cyan: "#83C092"    # color6
+  black: "#343f44"   # color0
+  red: "#e67e80"     # color1
+  green: "#a7c080"   # color2
+  yellow: "#dbbc7f"  # color3
+  blue: "#7fbbb3"    # color4
+  magenta: "#d699b6" # color5
+  cyan: "#83c092"    # color6
   white: "#859289"   # color7
 
 bright:
-  black: "#868D80"   # color8
-  red: "#E67E80"     # color9
-  green: "#A7C080"   # color10
-  yellow: "#DBBC7F"  # color11
-  blue: "#7FBBB3"    # color12
-  magenta: "#D699B6" # color13
-  cyan: "#83C092"    # color14
-  white: "#9DA9A0"   # color15
+  black: "#868d80"   # color8
+  red: "{{ansi.red}}"     # color9
+  green: "{{ansi.green}}"   # color10
+  yellow: "{{ansi.yellow}}"  # color11
+  blue: "{{ansi.blue}}"    # color12
+  magenta: "{{ansi.magenta}}" # color13
+  cyan: "{{ansi.cyan}}"    # color14
+  white: "#9da9a0"   # color15
 
 accent:
   primary: "{{ansi.green}}"
-  primary_soft: "{{darken(accent.primary,35)}}"
+  primary_soft: "{{darken(accent.primary,25)}}"
   primary_bright: "{{bright.green}}"
 
   secondary: "{{ansi.blue}}"
-  secondary_soft: "{{darken(accent.secondary,35)}}"
+  secondary_soft: "{{darken(accent.secondary,25)}}"
   secondary_bright: "{{bright.blue}}"
 
 status:
@@ -57,10 +57,10 @@ ui:
   text_secondary: "{{ansi.yellow}}"
 
   selection_bg: "#505A60"
-  selection_fg: "{{base.foreground_muted}}"
+  selection_fg: "{{bright.white}}"
 
   panel: "{{base.surface}}"
-  border: "{{base.layer4}}"
+  border: "{{accent.primary}}"
   border_inner: "#56635F"
   border_soft: "{{accent.primary_soft}}"
 

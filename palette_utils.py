@@ -2,12 +2,19 @@ import yaml
 import re
 import colorsys
 import math
+from typing import Dict, Any, Tuple, Callable, Optional, Union
+import colour # Import the colour library
+
+# Configure logging for the templating engine
+import logging
+templating_logger = logging.getLogger(__name__)
 
 # ------------------------------------------------
 # Palette loading / flattening
 # ------------------------------------------------
 
-def flatten(d, prefix=""):
+def flatten(d: Dict[str, Any], prefix: str = "") -> Dict[str, Any]:
+    """Flattens a nested dictionary into a dot-notated flat dictionary."""
     result = {}
     for k, v in d.items():
         if isinstance(v, dict):
@@ -17,25 +24,23 @@ def flatten(d, prefix=""):
     return result
 
 
-def load_palette(path):
-
-    palette_raw = yaml.safe_load(open(path))
+def load_palette(path: Union[str, Any]) -> Dict[str, Any]:
+    """Loads a YAML palette file, flattens it, and resolves all expressions."""
+    with open(path, 'r') as f:
+        palette_raw = yaml.safe_load(f)
 
     flat = flatten(palette_raw)
 
-    ansi = {k.split(".")[1]:v for k,v in flat.items() if k.startswith("ansi.")}
-
+    # Auto-generate bright versions if missing
+    ansi = {k.split(".")[1]: v for k, v in flat.items() if k.startswith("ansi.")}
     if ansi:
-
-        for name,color in ansi.items():
-
+        for name, color in ansi.items():
             bright_key = f"bright.{name}"
-
             if bright_key not in flat:
-                flat[bright_key] = brighten(color)
+                # Use lighten for auto-bright colors now that brighten is removed
+                flat[bright_key] = lighten(color, 20)
 
     flat = resolve_palette(flat)
-
     flat.update(generate_xterm256())
 
     return flat
@@ -44,370 +49,293 @@ def load_palette(path):
 # Format colors
 # ------------------------------------------------
 
-def clamp(v):
-    return max(0, min(255, int(v)))
+def clamp(v: float) -> int:
+    return max(0, min(255, int(round(v))))
 
-def hex_to_rgb(hexcolor):
-    hexcolor = hexcolor.lstrip("#")
-    return tuple(int(hexcolor[i:i+2], 16) for i in (0, 2, 4))
+def hex_to_rgb(hexcolor: str) -> Tuple[int, int, int]:
+    """Converts a hex color string to an RGB tuple (0-255)."""
+    # Use colour library for robust hex parsing
+    try:
+        rgb_c = colour.Color(hexcolor).rgb
+        return (clamp(rgb_c[0] * 255), clamp(rgb_c[1] * 255), clamp(rgb_c[2] * 255))
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Invalid hex color format: {hexcolor}")
+        return (0, 0, 0)
 
 
-def rgb_to_hex(r, g, b):
-    return "#{:02x}{:02x}{:02x}".format(r, g, b)
+def rgb_to_hex(r: int, g: int, b: int) -> str:
+    """Converts an RGB tuple (0-255) to a hex color string."""
+    return colour.Color(rgb=(r/255, g/255, b/255)).hex_l
 
-def rgba(hexcolor, alpha=1):
+def rgba(hexcolor: str, alpha: float = 1.0) -> str:
     r, g, b = hex_to_rgb(hexcolor)
     return f"rgba({r},{g},{b},{alpha})"
 
 
-def foot(hexcolor):
+def strip_hash(hexcolor: str) -> str:
+    """Returns the hex color string without the leading '#'."""
     return hexcolor.lstrip("#")
 
 
-def hyprrgb(hexcolor):
+def hyprrgb(hexcolor: str) -> str:
     return f"rgb({hexcolor.lstrip('#')})"
 
 # ------------------------------------------------
-# Color math
+# Color math with 'colour' library
 # ------------------------------------------------
 
-def color_distance(a, b):
-    ar,ag,ab = hex_to_rgb(a)
-    br,bg,bb = hex_to_rgb(b)
-
-    return ((ar-br)**2 + (ag-bg)**2 + (ab-bb)**2) ** 0.5
-
-def lighten(hexcolor, percent):
-    r, g, b = hex_to_rgb(hexcolor)
-
-    r += (255 - r) * percent / 100
-    g += (255 - g) * percent / 100
-    b += (255 - b) * percent / 100
-
-    return rgb_to_hex(clamp(r), clamp(g), clamp(b))
+def color_distance(a: str, b: str) -> float:
+    # Using Euclidean distance in CIELAB for perceptual accuracy
+    try:
+        color_a = colour.Color(a).lab
+        color_b = colour.Color(b).lab
+        return math.sqrt((color_a.L - color_b.L)**2 + (color_a.a - color_b.a)**2 + (color_a.b - color_b.b)**2)
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Could not calculate distance for colors {a}, {b}")
+        return float('inf')
 
 
-def darken(hexcolor, percent):
-    r, g, b = hex_to_rgb(hexcolor)
+def lighten(hexcolor: str, percent: float) -> str:
+    try:
+        c = colour.Color(hexcolor)
+        h, s, l = c.get_hsl()
+        l = min(1.0, l + (percent / 100.0))
+        c.set_hsl((h, s, l))
+        return c.hex_l
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Failed to lighten color {hexcolor} by {percent}%")
+        return hexcolor
 
-    r *= 1 - percent / 100
-    g *= 1 - percent / 100
-    b *= 1 - percent / 100
 
-    return rgb_to_hex(clamp(r), clamp(g), clamp(b))
+def darken(hexcolor: str, percent: float) -> str:
+    try:
+        c = colour.Color(hexcolor)
+        h, s, l = c.get_hsl()
+        l = max(0.0, l - (percent / 100.0))
+        c.set_hsl((h, s, l))
+        return c.hex_l
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Failed to darken color {hexcolor} by {percent}%")
+        return hexcolor
 
-def mix(c1, c2, percent):
+def mix(c1: str, c2: str, percent: float) -> str:
+    try:
+        color1 = colour.Color(c1)
+        color2 = colour.Color(c2)
+        mixed_rgb = [c1_val * (1 - percent / 100.0) + c2_val * (percent / 100.0) for c1_val, c2_val in zip(color1.rgb, color2.rgb)]
+        return colour.Color(rgb=mixed_rgb).hex_l
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Failed to mix colors {c1}, {c2} at {percent}%")
+        return c1
 
-    r1,g1,b1 = hex_to_rgb(c1)
-    r2,g2,b2 = hex_to_rgb(c2)
 
-    p = percent / 100
+def saturate(hexcolor: str, percent: float) -> str:
+    try:
+        c = colour.Color(hexcolor)
+        h, s, l = c.get_hsl()
+        s = min(1.0, max(0.0, s + (percent / 100.0)))
+        c.set_hsl((h, s, l))
+        return c.hex_l
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Failed to saturate color {hexcolor} by {percent}%")
+        return hexcolor
 
-    r = r1*(1-p) + r2*p
-    g = g1*(1-p) + g2*p
-    b = b1*(1-p) + b2*p
-
-    return rgb_to_hex(clamp(r),clamp(g),clamp(b))
-
-def saturate(hexcolor, percent):
-
-    r,g,b = hex_to_rgb(hexcolor)
-
-    r /= 255
-    g /= 255
-    b /= 255
-
-    h,s,v = colorsys.rgb_to_hsv(r,g,b)
-
-    s = max(0,min(1,s + percent/100))
-
-    r,g,b = colorsys.hsv_to_rgb(h,s,v)
-
-    return rgb_to_hex(clamp(r*255),clamp(g*255),clamp(b*255))
-
-def rotate(hexcolor, degrees):
-
-    r,g,b = hex_to_rgb(hexcolor)
-
-    r /= 255
-    g /= 255
-    b /= 255
-
-    h,s,v = colorsys.rgb_to_hsv(r,g,b)
-
-    h = (h + degrees/360) % 1
-
-    r,g,b = colorsys.hsv_to_rgb(h,s,v)
-
-    return rgb_to_hex(clamp(r*255),clamp(g*255),clamp(b*255))
-
-def brighten(hexcolor, value_boost=0.25, sat_boost=0.08):
-
-    r,g,b = hex_to_rgb(hexcolor)
-
-    r /= 255
-    g /= 255
-    b /= 255
-
-    h,s,v = colorsys.rgb_to_hsv(r,g,b)
-
-    v = min(1, v + value_boost)
-    s = min(1, s + sat_boost)
-
-    r,g,b = colorsys.hsv_to_rgb(h,s,v)
-
-    return rgb_to_hex(clamp(r*255), clamp(g*255), clamp(b*255))
+def rotate(hexcolor: str, degrees: float) -> str:
+    try:
+        c = colour.Color(hexcolor)
+        h, s, l = c.get_hsl()
+        h = (h + degrees / 360.0) % 1.0
+        c.set_hsl((h, s, l))
+        return c.hex_l
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Failed to rotate color {hexcolor} by {degrees} degrees")
+        return hexcolor
 
 # ------------------------------------------------
-# Contrast check
+# Contrast check with 'colour' library luminance
 # ------------------------------------------------
 
-def luminance(hexcolor):
+def luminance(hexcolor: str) -> float:
+    """Calculates the relative luminance of a color (0.0 to 1.0)."""
+    try:
+        return colour.Color(hexcolor).luminance
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Could not get luminance for color {hexcolor}")
+        return 0.0
 
-    r,g,b = hex_to_rgb(hexcolor)
 
-    def channel(c):
-
-        c = c/255
-
-        if c <= 0.03928:
-            return c/12.92
-
-        return ((c+0.055)/1.055)**2.4
-
-    r = channel(r)
-    g = channel(g)
-    b = channel(b)
-
-    return 0.2126*r + 0.7152*g + 0.0722*b
-
-def contrast(c1,c2):
-
+def contrast(c1: str, c2: str) -> float:
     l1 = luminance(c1)
     l2 = luminance(c2)
+    return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
 
-    lighter = max(l1,l2)
-    darker = min(l1,l2)
 
-    return (lighter + 0.05) / (darker + 0.05)
+def ensure_contrast(fg: str, bg: str, target: float = 4.5) -> str:
+    """Binary search for the closest color to fg that satisfies contrast target against bg."""
+    try:
+        if contrast(fg, bg) >= target:
+            return fg
 
-def ensure_contrast(fg, bg, target=4.5):
+        fg_oklab = colour.Color(fg).oklab
+        bg_lum = luminance(bg)
 
-    if contrast(fg,bg) >= target:
+        if bg_lum < 0.5:
+            low_L, high_L = fg_oklab.L, 1.0
+        else:
+            low_L, high_L = 0.0, fg_oklab.L
+
+        best_L = fg_oklab.L
+        for _ in range(15):
+            mid_L = (low_L + high_L) / 2
+            test_color_oklab_obj = colour.Oklab(mid_L, fg_oklab.a, fg_oklab.b)
+            test_color_rgb_norm = colour.XYZ_to_RGB(colour.Oklab_to_XYZ(test_color_oklab_obj)).get_srgb()[0]
+            candidate = colour.Color(rgb=test_color_rgb_norm).hex_l
+            
+            if contrast(candidate, bg) >= target:
+                best_L = mid_L
+                if bg_lum < 0.5: high_L = mid_L
+                else: low_L = mid_L
+            else:
+                if bg_lum < 0.5: low_L = mid_L
+                else: high_L = mid_L
+        
+        final_oklab_obj = colour.Oklab(best_L, fg_oklab.a, fg_oklab.b)
+        final_rgb_norm = colour.XYZ_to_RGB(colour.Oklab_to_XYZ(final_oklab_obj)).get_srgb()[0]
+        return colour.Color(rgb=final_rgb_norm).hex_l
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Could not ensure contrast for fg={fg}, bg={bg}, target={target}")
         return fg
 
-    fg_lum = luminance(fg)
-    bg_lum = luminance(bg)
-
-    direction = 1 if fg_lum <= bg_lum else -1
-
-    color = fg
-
-    for i in range(20):
-
-        if direction > 0:
-            color = lighten(color,5)
-        else:
-            color = darken(color,5)
-
-        if contrast(color,bg) >= target:
-            return color
-
-    return color
-
 # ------------------------------------------------
-# Template expressions
+# Template expressions (Single-Pass)
 # ------------------------------------------------
 
-VAR_PATTERN = re.compile(r"\{\{([a-zA-Z0-9_.]+)\}\}")
-RGBA_PATTERN = re.compile(r"\{\{rgba\(([a-zA-Z0-9_.]+)(?:,([0-9.]+))?\)\}\}")
-FOOT_PATTERN = re.compile(r"\{\{foot\(([a-zA-Z0-9_.]+)\)\}\}")
-HYPR_PATTERN = re.compile(r"\{\{hyprrgb\(([a-zA-Z0-9_.]+)\)\}\}")
-LIGHTEN_PATTERN = re.compile(r"\{\{lighten\(([a-zA-Z0-9_.]+),([0-9.]+)\)\}\}")
-DARKEN_PATTERN = re.compile(r"\{\{darken\(([a-zA-Z0-9_.]+),([0-9.]+)\)\}\}")
-MIX_PATTERN = re.compile(r"\{\{mix\(([a-zA-Z0-9_.]+),([a-zA-Z0-9_.]+),([0-9.]+)\)\}\}")
-SAT_PATTERN = re.compile(r"\{\{saturate\(([a-zA-Z0-9_.]+),([0-9.\-]+)\)\}\}")
-ROT_PATTERN = re.compile(r"\{\{rotate\(([a-zA-Z0-9_.]+),([0-9.\-]+)\)\}\}")
-BRIGHTEN_PATTERN = re.compile(r"\{\{brighten\(([a-zA-Z0-9_.]+)(?:,([0-9.]+),([0-9.]+))?\)\}\}")
-CONTRAST_PATTERN = re.compile(r"\{\{ensure_contrast\(([a-zA-Z0-9_.]+),([a-zA-Z0-9_.]+),([0-9.]+)\)\}\}")
+EXPR_PATTERN = re.compile(r"\{\{(.*?)\}\}")
 
+def render_template(text: str, palette: Dict[str, Any]) -> str:
+    """Renders all template expressions in a single regex pass."""
+    
+    def evaluate_expression(expr_content: str) -> str:
+        paren_start = expr_content.find("(")
+        if paren_start != -1 and expr_content.endswith(")"):
+            name = expr_content[:paren_start].strip()
+            args_str = expr_content[paren_start + 1 : -1].strip()
+            
+            args = [a.strip() for a in args_str.split(",") if a.strip()]
+            
+            resolved_args = []
+            for arg in args:
+                if arg in palette:
+                    resolved_args.append(palette[arg])
+                else:
+                    try:
+                        resolved_args.append(float(arg))
+                    except ValueError:
+                        resolved_args.append(arg)
 
-def render_template(text, palette):
+            if name == "rgba":
+                if len(resolved_args) < 1: raise ValueError("rgba() requires at least one argument (color)")
+                return rgba(resolved_args[0], resolved_args[1] if len(resolved_args) > 1 else 1.0)
+            elif name == "strip_hash":
+                if len(resolved_args) < 1: raise ValueError("strip_hash() requires one argument (color)")
+                return strip_hash(resolved_args[0])
+            elif name == "hyprrgb":
+                if len(resolved_args) < 1: raise ValueError("hyprrgb() requires one argument (color)")
+                return hyprrgb(resolved_args[0])
+            elif name == "lighten":
+                if len(resolved_args) < 2: raise ValueError("lighten() requires two arguments (color, percent)")
+                return lighten(resolved_args[0], resolved_args[1])
+            elif name == "darken":
+                if len(resolved_args) < 2: raise ValueError("darken() requires two arguments (color, percent)")
+                return darken(resolved_args[0], resolved_args[1])
+            elif name == "mix":
+                if len(resolved_args) < 3: raise ValueError("mix() requires three arguments (color1, color2, percent)")
+                return mix(resolved_args[0], resolved_args[1], resolved_args[2])
+            elif name == "saturate":
+                if len(resolved_args) < 2: raise ValueError("saturate() requires two arguments (color, percent)")
+                return saturate(resolved_args[0], resolved_args[1])
+            elif name == "rotate":
+                if len(resolved_args) < 2: raise ValueError("rotate() requires two arguments (color, degrees)")
+                return rotate(resolved_args[0], resolved_args[1])
+            elif name == "ensure_contrast":
+                if len(resolved_args) < 3: raise ValueError("ensure_contrast() requires three arguments (fg, bg, target_ratio)")
+                return ensure_contrast(resolved_args[0], resolved_args[1], resolved_args[2])
+            else:
+                templating_logger.warning(f"Unknown function: {name}")
+                return f"{{{{{expr_content}}}}}"
 
-    def repl_rgba(m):
-        key = m.group(1)
-        alpha = float(m.group(2)) if m.group(2) else 1
-        return rgba(palette[key], alpha)
+        if expr_content in palette:
+            return str(palette[expr_content])
+        
+        templating_logger.warning(f"Variable or function not found: {expr_content}")
+        return f"{{{{{expr_content}}}}}"
 
-    try:
-        text = RGBA_PATTERN.sub(repl_rgba, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating rgba() in '{text}'") from e
+    def replace_match(match: re.Match) -> str:
+        expr_content = match.group(1)
+        try:
+            return evaluate_expression(expr_content)
+        except Exception as e:
+            templating_logger.error(f"Error evaluating '{{{{{expr_content}}}}}': {e}")
+            return f"{{{{{expr_content}}}}}"
 
-    def repl_foot(m):
-        return foot(palette[m.group(1)])
-
-    try:
-        text = FOOT_PATTERN.sub(repl_foot, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating foot() in '{text}'") from e
-
-    def repl_hypr(m):
-        return hyprrgb(palette[m.group(1)])
-
-    try:
-        text = HYPR_PATTERN.sub(repl_hypr, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating hyprrgb() in '{text}'") from e
-
-    def repl_lighten(m):
-        return lighten(palette[m.group(1)], float(m.group(2)))
-
-    try:
-        text = LIGHTEN_PATTERN.sub(repl_lighten, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating lighten() in '{text}'") from e
-
-    def repl_darken(m):
-        return darken(palette[m.group(1)], float(m.group(2)))
-
-    try:
-        text = DARKEN_PATTERN.sub(repl_darken, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating darken() in '{text}'") from e
-
-    def repl_mix(m):
-        return mix(palette[m.group(1)], palette[m.group(2)], float(m.group(3)))
-
-    try:
-        text = MIX_PATTERN.sub(repl_mix, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating mix() in '{text}'") from e
-
-
-    def repl_sat(m):
-        return saturate(palette[m.group(1)], float(m.group(2)))
-
-    try:
-        text = SAT_PATTERN.sub(repl_sat, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating saturate() in '{text}'") from e
-
-
-    def repl_rot(m):
-        return rotate(palette[m.group(1)], float(m.group(2)))
-
-    try:
-        text = ROT_PATTERN.sub(repl_rot, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating rotate() in '{text}'") from e
-
-    def repl_bright(m):
-
-        key = m.group(1)
-        value_boost = float(m.group(2)) if m.group(2) else 0.25
-        sat_boost = float(m.group(3)) if m.group(3) else 0.08
-
-        return brighten(palette[key], value_boost, sat_boost)
-
-    try:
-        text = BRIGHTEN_PATTERN.sub(repl_bright, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating brighten() in '{text}'") from e
-
-
-    def repl_contrast(m):
-        return ensure_contrast(
-            palette[m.group(1)],
-            palette[m.group(2)],
-            float(m.group(3))
-        )
-
-    try:
-        text = CONTRAST_PATTERN.sub(repl_contrast, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating ensure_contrast() in '{text}'") from e
-
-    def repl_var(m):
-        return palette[m.group(1)]
-
-    try:
-        text = VAR_PATTERN.sub(repl_var, text)
-    except Exception as e:
-        raise RuntimeError(f"Error evaluating variable in '{text}'") from e
-
-    return text
+    return EXPR_PATTERN.sub(replace_match, text)
 
 
 # ------------------------------------------------
 # Resolve derived palette expressions
 # ------------------------------------------------
 
-def resolve_palette(palette):
-
-    changed = True
-
-    while changed:
+def resolve_palette(palette: Dict[str, Any], max_depth: int = 10) -> Dict[str, Any]:
+    """Resolves nested references in the palette with cycle detection."""
+    
+    for _ in range(max_depth):
         changed = False
-
         for k, v in palette.items():
-
             if isinstance(v, str) and "{{" in v:
-                new = render_template(v, palette)
+                try:
+                    new = render_template(v, palette)
+                    if new != v:
+                        palette[k] = new
+                        changed = True
+                except (KeyError, RuntimeError, ValueError, TypeError):
+                    continue
+        
+        if not changed:
+            return palette
 
-                if new != v:
-                    palette[k] = new
-                    changed = True
-
+    unresolved = [k for k, v in palette.items() if isinstance(v, str) and "{{" in v]
+    if unresolved:
+        templating_logger.warning(f"Circular dependency or too deep nesting in palette for keys: {unresolved}")
+    
     return palette
 
 # ------------------------------------------------
 # xterm 256 colors
 # ------------------------------------------------
 
-def generate_xterm256():
-
+def generate_xterm256() -> Dict[str, str]:
     colors = {}
-
-    # 6x6x6 cube
     steps = [0, 95, 135, 175, 215, 255]
-
     index = 16
-
     for r in range(6):
         for g in range(6):
             for b in range(6):
-
-                rr = steps[r]
-                gg = steps[g]
-                bb = steps[b]
-
-                colors[f"xterm.{index}"] = rgb_to_hex(rr, gg, bb)
-
+                colors[f"xterm.{index}"] = rgb_to_hex(steps[r], steps[g], steps[b])
                 index += 1
-
-    # grayscale ramp
     for i in range(24):
-
         level = 8 + i * 10
         colors[f"xterm.{232+i}"] = rgb_to_hex(level, level, level)
-
     return colors
 
 
-def nearest_xterm256(hexcolor, xterm_palette):
-
-    best_index = None
-    best_color = None
+def nearest_xterm256(hexcolor: str, xterm_palette: Dict[str, str]) -> Tuple[int, str, float]:
+    best_index = -1
+    best_color = ""
     best_dist = float("inf")
-
     for name, col in xterm_palette.items():
-
         d = color_distance(hexcolor, col)
-
         if d < best_dist:
             best_dist = d
             best_index = int(name.split(".")[1])
             best_color = col
-
     return best_index, best_color, best_dist

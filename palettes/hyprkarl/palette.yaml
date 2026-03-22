@@ -4,10 +4,10 @@ base:
 
   # layered surfaces
   layer0: "{{base.background}}"
-  layer1: "{{brighten(base.layer0,0.04,0.01)}}"
-  layer2: "{{brighten(base.layer0,0.08,0.01)}}"
-  layer3: "{{brighten(base.layer0,0.12,0.01)}}"
-  layer4: "{{brighten(base.layer0,0.16,0.01)}}"
+  layer1: "{{lighten(base.layer0,3)}}"
+  layer2: "{{lighten(base.layer0,7)}}"
+  layer3: "{{lighten(base.layer0,10)}}"
+  layer4: "{{lighten(base.layer0,14)}}"
 
   # semantic aliases
   surface_soft: "{{base.layer1}}"
@@ -16,8 +16,8 @@ base:
 
   # text
   foreground: "#d2ccd2"
-  foreground_muted: "{{darken(base.foreground,15)}}"
-  foreground_dim: "{{darken(base.foreground,45)}}"
+  foreground_muted: "{{darken(base.foreground,13)}}"
+  foreground_dim: "{{darken(base.foreground,30)}}"
 
 ansi:
   black: "#2e2329"
@@ -26,7 +26,7 @@ ansi:
   yellow: "#d7937d"
   blue: "#6843ae"
   magenta: "#63005A"
-  cyan: "#b773d6"
+  cyan: "#a46fd6"
   white: "#d2ccd2"
 
 bright:
@@ -41,11 +41,11 @@ bright:
 
 accent:
   primary: "{{ansi.magenta}}"
-  primary_soft: "{{darken(accent.primary,35)}}"
+  primary_soft: "{{darken(accent.primary,8)}}"
   primary_bright: "{{bright.magenta}}"
 
   secondary: "{{ansi.cyan}}"
-  secondary_soft: "{{darken(accent.secondary,35)}}"
+  secondary_soft: "{{darken(accent.secondary,25)}}"
   secondary_bright: "{{bright.cyan}}"
 
 

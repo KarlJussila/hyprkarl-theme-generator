@@ -1,5 +1,0 @@
-@define-color background-color {{base.surface}};
-@define-color border-color {{accent.primary}};
-@define-color label {{ui.text_secondary}};
-@define-color image {{ui.text_secondary}};
-@define-color progress {{ui.text_secondary}};
