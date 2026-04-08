@@ -1,7 +1,7 @@
 -- Name: hyprkarl
 
 local function hl(name, opts)
-  vim.api.nvim_set_hl(0, name, opts)
+	vim.api.nvim_set_hl(0, name, opts)
 end
 
 vim.cmd("highlight clear")
@@ -13,60 +13,64 @@ vim.opt.background = "dark"
 ----------------------------------------------------------------
 
 local c = {
-  bg             = "{{base.background}}",
-  surface        = "{{base.surface}}",
-  surface_alt    = "{{base.surface_alt}}",
+	bg = "{{base.background}}",
+	surface = "{{base.surface}}",
+	surface_alt = "{{base.surface_alt}}",
 
-  fg             = "{{base.foreground}}",
-  fg_muted       = "{{base.foreground_muted}}",
-  fg_dim         = "{{base.foreground_dim}}",
+	fg = "{{base.foreground}}",
+	fg_muted = "{{base.foreground_muted}}",
+	fg_dim = "{{base.foreground_dim}}",
 
-  black          = "{{ansi.black}}",
+	black = "{{ansi.black}}",
 
-  red            = "{{ansi.red}}",
-  red_bright     = "{{bright.red}}",
+	red = "{{ansi.red}}",
+	red_bright = "{{bright.red}}",
 
-  green          = "{{ansi.green}}",
-  green_bright   = "{{bright.green}}",
+	green = "{{ansi.green}}",
+	green_bright = "{{bright.green}}",
 
-  yellow         = "{{ansi.yellow}}",
-  yellow_bright  = "{{bright.yellow}}",
+	yellow = "{{ansi.yellow}}",
+	yellow_bright = "{{bright.yellow}}",
 
-  blue           = "{{ansi.blue}}",
-  blue_bright    = "{{bright.blue}}",
+	blue = "{{ansi.blue}}",
+	blue_bright = "{{bright.blue}}",
 
-  magenta        = "{{ansi.magenta}}",
-  magenta_bright = "{{bright.magenta}}",
+	magenta = "{{ansi.magenta}}",
+	magenta_bright = "{{bright.magenta}}",
 
-  cyan           = "{{ansi.cyan}}",
-  cyan_bright    = "{{bright.cyan}}",
+	cyan = "{{ansi.cyan}}",
+	cyan_bright = "{{bright.cyan}}",
 
-  white          = "{{ansi.white}}",
-  white_bright   = "{{bright.white}}",
+	white = "{{ansi.white}}",
+	white_bright = "{{bright.white}}",
 
-  cursor         = "{{ui.cursor}}",
+	cursor = "{{ui.cursor}}",
 
-  border         = "{{accent.primary}}",
-  border_soft    = "{{ui.border_soft}}",
+	border = "{{accent.primary.base}}",
+	border_soft = "{{accent.primary.soft}}",
 
-  highlight      = "{{ui.highlight}}",
+	highlight = "{{accent.primary.bright}}",
+
+	accent_primary = "{{accent.primary.base}}",
+	accent_secondary = "{{accent.secondary.base}}",
+	accent_tertiary = "{{accent.tertiary.base}}",
 }
 
 ----------------------------------------------------------------
 -- Terminal colors
 ----------------------------------------------------------------
 
-vim.g.terminal_color_0  = c.black
-vim.g.terminal_color_1  = c.red
-vim.g.terminal_color_2  = c.green
-vim.g.terminal_color_3  = c.yellow
-vim.g.terminal_color_4  = c.blue
-vim.g.terminal_color_5  = c.magenta
-vim.g.terminal_color_6  = c.cyan
-vim.g.terminal_color_7  = c.fg
+vim.g.terminal_color_0 = c.black
+vim.g.terminal_color_1 = c.red
+vim.g.terminal_color_2 = c.green
+vim.g.terminal_color_3 = c.yellow
+vim.g.terminal_color_4 = c.blue
+vim.g.terminal_color_5 = c.magenta
+vim.g.terminal_color_6 = c.cyan
+vim.g.terminal_color_7 = c.fg
 
-vim.g.terminal_color_8  = c.surface
-vim.g.terminal_color_9  = c.red_bright
+vim.g.terminal_color_8 = c.surface
+vim.g.terminal_color_9 = c.red_bright
 vim.g.terminal_color_10 = c.green_bright
 vim.g.terminal_color_11 = c.yellow_bright
 vim.g.terminal_color_12 = c.blue_bright
@@ -88,9 +92,9 @@ hl("CursorLineNr", { fg = c.fg, bg = c.surface })
 hl("LineNr", { fg = c.fg_dim })
 hl("SignColumn", { bg = c.bg })
 
-hl("Visual", { bg = c.cursor, fg = c.bg })
-hl("Search", { fg = c.bg, bg = c.magenta_bright })
-hl("IncSearch", { fg = c.bg, bg = c.magenta })
+hl("Visual", { bg = "{{ui.selection_bg}}", fg = "{{ui.selection_fg}}" })
+hl("Search", { fg = c.bg, bg = c.accent_primary })
+hl("IncSearch", { fg = c.bg, bg = c.accent_primary })
 
 hl("MatchParen", { fg = c.cyan_bright, bold = true })
 
@@ -105,7 +109,7 @@ hl("WinSeparator", { fg = c.border_soft })
 hl("VertSplit", { fg = c.border_soft })
 
 hl("FloatBorder", { fg = c.border })
-hl("FloatTitle", { fg = c.cyan })
+hl("FloatTitle", { fg = c.accent_secondary })
 
 hl("NormalFloat", { bg = c.surface })
 
@@ -121,7 +125,7 @@ hl("StatusLineNC", { fg = c.fg_dim, bg = c.surface })
 ----------------------------------------------------------------
 
 hl("Pmenu", { fg = c.fg_muted, bg = c.surface })
-hl("PmenuSel", { fg = c.bg, bg = c.cyan })
+hl("PmenuSel", { fg = c.bg, bg = c.accent_secondary })
 hl("PmenuSbar", { bg = c.surface })
 hl("PmenuThumb", { bg = c.border })
 
@@ -129,24 +133,24 @@ hl("PmenuThumb", { bg = c.border })
 -- Diagnostics
 ----------------------------------------------------------------
 
-hl("DiagnosticError", { fg = c.red })
-hl("DiagnosticWarn", { fg = c.yellow })
-hl("DiagnosticInfo", { fg = c.cyan })
-hl("DiagnosticHint", { fg = c.green })
+hl("DiagnosticError", { fg = "{{status.error}}" })
+hl("DiagnosticWarn", { fg = "{{status.warning}}" })
+hl("DiagnosticInfo", { fg = c.accent_secondary })
+hl("DiagnosticHint", { fg = "{{status.success}}" })
 
-hl("DiagnosticUnderlineError", { undercurl = true, sp = c.red })
-hl("DiagnosticUnderlineWarn", { undercurl = true, sp = c.yellow })
-hl("DiagnosticUnderlineInfo", { undercurl = true, sp = c.cyan })
-hl("DiagnosticUnderlineHint", { undercurl = true, sp = c.green })
+hl("DiagnosticUnderlineError", { undercurl = true, sp = "{{status.error}}" })
+hl("DiagnosticUnderlineWarn", { undercurl = true, sp = "{{status.warning}}" })
+hl("DiagnosticUnderlineInfo", { undercurl = true, sp = c.accent_secondary })
+hl("DiagnosticUnderlineHint", { undercurl = true, sp = "{{status.success}}" })
 
 ----------------------------------------------------------------
 -- Diff
 ----------------------------------------------------------------
 
-hl("DiffAdd", { fg = c.green })
-hl("DiffChange", { fg = c.blue })
-hl("DiffDelete", { fg = c.red })
-hl("DiffText", { fg = c.magenta })
+hl("DiffAdd", { fg = "{{status.success}}" })
+hl("DiffChange", { fg = c.accent_secondary })
+hl("DiffDelete", { fg = "{{status.error}}" })
+hl("DiffText", { fg = c.accent_primary })
 
 ----------------------------------------------------------------
 -- Syntax
@@ -201,29 +205,29 @@ hl("@number", { link = "Number" })
 
 hl("TelescopeBorder", { fg = c.border })
 hl("TelescopeSelection", { bg = c.surface_alt })
-hl("TelescopePromptPrefix", { fg = c.magenta_bright })
-hl("TelescopeTitle", { fg = c.cyan })
+hl("TelescopePromptPrefix", { fg = c.accent_primary })
+hl("TelescopeTitle", { fg = c.accent_secondary })
 
 ----------------------------------------------------------------
 -- NeoTree
 ----------------------------------------------------------------
 
-hl("NeoTreeDirectoryName", { fg = c.cyan, bold = true })
-hl("NeoTreeDirectoryIcon", { fg = c.cyan })
+hl("NeoTreeDirectoryName", { fg = c.accent_secondary, bold = true })
+hl("NeoTreeDirectoryIcon", { fg = c.accent_secondary })
 
 hl("NeoTreeFileName", { fg = c.fg })
 hl("NeoTreeFileNameOpened", { fg = c.fg, bold = true })
 
-hl("NeoTreeGitAdded", { fg = c.green })
-hl("NeoTreeGitDeleted", { fg = c.red })
-hl("NeoTreeGitModified", { fg = c.yellow })
+hl("NeoTreeGitAdded", { fg = "{{status.success}}" })
+hl("NeoTreeGitDeleted", { fg = "{{status.error}}" })
+hl("NeoTreeGitModified", { fg = "{{status.warning}}" })
 
 ----------------------------------------------------------------
 -- WhichKey
 ----------------------------------------------------------------
 
-hl("WhichKey", { fg = c.magenta_bright })
-hl("WhichKeyGroup", { fg = c.cyan })
+hl("WhichKey", { fg = c.accent_primary })
+hl("WhichKeyGroup", { fg = c.accent_secondary })
 hl("WhichKeyDesc", { fg = c.fg })
 hl("WhichKeyBorder", { link = "FloatBorder" })
 
@@ -232,12 +236,13 @@ hl("WhichKeyBorder", { link = "FloatBorder" })
 ----------------------------------------------------------------
 
 hl("IndentBlanklineChar", { fg = c.surface_alt })
-hl("MiniIndentscopeSymbol", { fg = c.cyan })
+hl("MiniIndentscopeSymbol", { fg = c.accent_secondary })
 
 ----------------------------------------------------------------
 -- Markdown
 ----------------------------------------------------------------
 
 hl("markdownCode", { fg = c.cyan_bright })
-hl("markdownHeadingDelimiter", { fg = c.magenta })
-hl("markdownUrl", { fg = c.cyan, underline = true })
+hl("markdownHeadingDelimiter", { fg = c.accent_primary })
+hl("markdownUrl", { fg = c.accent_secondary, underline = true })
+

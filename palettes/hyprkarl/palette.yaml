@@ -40,14 +40,20 @@ bright:
   white: "#e8e8e8"
 
 accent:
-  primary: "{{ansi.magenta}}"
-  primary_soft: "{{darken(accent.primary,8)}}"
-  primary_bright: "{{bright.magenta}}"
+  primary:
+    base: "{{ansi.magenta}}"
+    soft: "{{darken(ansi.magenta,8)}}"
+    bright: "{{bright.magenta}}"
 
-  secondary: "{{ansi.cyan}}"
-  secondary_soft: "{{darken(accent.secondary,25)}}"
-  secondary_bright: "{{bright.cyan}}"
+  secondary:
+    base: "{{ansi.cyan}}"
+    soft: "{{darken(ansi.cyan,25)}}"
+    bright: "{{bright.cyan}}"
 
+  tertiary:
+    base: "{{ansi.green}}"
+    soft: "{{darken(ansi.green,25)}}"
+    bright: "{{bright.green}}"
 
 status:
   success: "{{bright.green}}"
@@ -59,14 +65,15 @@ ui:
   cursor: "#e3a16f"
 
   text: "{{base.foreground}}"
-  text_secondary: "{{bright.green}}"
+  text_secondary: "{{accent.tertiary.bright}}"
 
   selection_bg: "{{ui.cursor}}"
   selection_fg: "{{base.background}}"
 
   panel: "{{base.surface}}"
-  border: "{{accent.primary}}"
-  border_inner: "{{ansi.green}}"
-  border_soft: "{{accent.primary_soft}}"
 
-  highlight: "{{bright.magenta}}"
+  border: "{{accent.primary.base}}"
+  border_inner: "{{accent.tertiary.base}}"
+  border_soft: "{{accent.primary.soft}}"
+
+  highlight: "{{accent.primary.bright}}"

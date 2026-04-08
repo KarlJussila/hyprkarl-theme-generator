@@ -16,33 +16,41 @@ base:
   foreground_dim: "#7A8478"
 
 ansi:
-  black: "#343f44"   # color0
-  red: "#e67e80"     # color1
-  green: "#a7c080"   # color2
-  yellow: "#dbbc7f"  # color3
-  blue: "#7fbbb3"    # color4
-  magenta: "#d699b6" # color5
-  cyan: "#83c092"    # color6
-  white: "#859289"   # color7
+  black: "#343f44"
+  red: "#e67e80"
+  green: "#a7c080"
+  yellow: "#dbbc7f"
+  blue: "#7fbbb3"
+  magenta: "#d699b6"
+  cyan: "#83c092"
+  white: "#859289"
 
 bright:
-  black: "#868d80"   # color8
-  red: "{{ansi.red}}"     # color9
-  green: "{{ansi.green}}"   # color10
-  yellow: "{{ansi.yellow}}"  # color11
-  blue: "{{ansi.blue}}"    # color12
-  magenta: "{{ansi.magenta}}" # color13
-  cyan: "{{ansi.cyan}}"    # color14
-  white: "#9da9a0"   # color15
+  black: "#868d80"
+  red: "{{ansi.red}}"
+  green: "{{ansi.green}}"
+  yellow: "{{ansi.yellow}}"
+  blue: "{{ansi.blue}}"
+  magenta: "{{ansi.magenta}}"
+  cyan: "{{ansi.cyan}}"
+  white: "#9da9a0"
 
 accent:
-  primary: "{{ansi.green}}"
-  primary_soft: "{{darken(accent.primary,25)}}"
-  primary_bright: "{{bright.green}}"
+  primary:
+    base: "{{ansi.green}}"
+    soft: "{{darken(ansi.green,25)}}"
+    bright: "{{bright.green}}"
 
-  secondary: "{{ansi.blue}}"
-  secondary_soft: "{{darken(accent.secondary,25)}}"
-  secondary_bright: "{{bright.blue}}"
+  secondary:
+    base: "{{ansi.blue}}"
+    soft: "{{darken(ansi.blue,25)}}"
+    bright: "{{bright.blue}}"
+
+  # NEW — fits naturally into palette
+  tertiary:
+    base: "{{ansi.yellow}}"
+    soft: "{{darken(ansi.yellow,25)}}"
+    bright: "{{bright.yellow}}"
 
 status:
   success: "{{ansi.green}}"
@@ -54,14 +62,17 @@ ui:
   cursor: "{{base.foreground}}"
 
   text: "{{base.foreground}}"
-  text_secondary: "{{ansi.yellow}}"
+
+  # unchanged behavior, just routed through system
+  text_secondary: "{{accent.tertiary.base}}"
 
   selection_bg: "#505A60"
   selection_fg: "{{bright.white}}"
 
   panel: "{{base.surface}}"
-  border: "{{accent.primary}}"
-  border_inner: "#56635F"
-  border_soft: "{{accent.primary_soft}}"
 
-  highlight: "{{accent.primary_bright}}"
+  border: "{{accent.primary.base}}"
+  border_inner: "#56635F"
+  border_soft: "{{accent.primary.soft}}"
+
+  highlight: "{{accent.primary.bright}}"

@@ -1,6 +1,6 @@
 theme[main_bg]       = "{{base.background}}"
-theme[title]         = "{{accent.secondary_bright}}"
-theme[hi_fg]         = "{{accent.secondary_soft}}"
+theme[title]         = "{{accent.secondary.bright}}"
+theme[hi_fg]         = "{{accent.secondary.soft}}"
 
 theme[selected_bg]   = "{{ui.panel}}"
 theme[selected_fg]   = "{{base.foreground}}"
@@ -12,46 +12,46 @@ theme[net_box]       = "{{ui.border_inner}}"
 theme[proc_box]      = "{{ui.border_inner}}"
 theme[div_line]      = "{{ui.border_inner}}"
 
-theme[graph_text]    = "{{bright.green}}"
-theme[proc_misc]     = "{{bright.green}}"
+theme[graph_text]    = "{{accent.tertiary.bright}}"
+theme[proc_misc]     = "{{accent.tertiary.bright}}"
 
-# temperature gradient
+# temperature gradient (semantic → keep warning scale)
 theme[temp_start]    = "{{base.background}}"
-theme[temp_mid]      = "{{ansi.yellow}}"
-theme[temp_end]      = "{{bright.yellow}}"
+theme[temp_mid]      = "{{status.warning}}"
+theme[temp_end]      = "{{accent.primary.bright}}"
 
-# cpu
-theme[cpu_start]     = "{{ansi.red}}"
-theme[cpu_mid]       = "{{bright.red}}"
-theme[cpu_end]       = "{{bright.yellow}}"
+# cpu (hot → critical)
+theme[cpu_start]     = "{{status.error}}"
+theme[cpu_mid]       = "{{status.urgent}}"
+theme[cpu_end]       = "{{accent.primary.bright}}"
 
-# memory
-theme[free_start]    = "{{ansi.black}}"
-theme[free_mid]      = "{{ansi.green}}"
-theme[free_end]      = "{{bright.green}}"
+# memory (capacity / availability → calm/positive)
+theme[free_start]        = "{{base.layer1}}"
+theme[free_mid]          = "{{accent.tertiary.base}}"
+theme[free_end]          = "{{accent.tertiary.bright}}"
 
-theme[cached_start]  = "{{ansi.black}}"
-theme[cached_mid]    = "{{ansi.green}}"
-theme[cached_end]    = "{{bright.green}}"
+theme[cached_start]      = "{{base.layer1}}"
+theme[cached_mid]        = "{{accent.tertiary.base}}"
+theme[cached_end]        = "{{accent.tertiary.bright}}"
 
-theme[available_start] = "{{ansi.black}}"
-theme[available_mid]   = "{{ansi.green}}"
-theme[available_end]   = "{{bright.green}}"
+theme[available_start]   = "{{base.layer1}}"
+theme[available_mid]     = "{{accent.tertiary.base}}"
+theme[available_end]     = "{{accent.tertiary.bright}}"
 
-theme[used_start]    = "{{ansi.blue}}"
-theme[used_mid]      = "{{bright.blue}}"
-theme[used_end]      = "{{bright.cyan}}"
+theme[used_start]        = "{{accent.secondary.soft}}"
+theme[used_mid]          = "{{accent.secondary.base}}"
+theme[used_end]          = "{{accent.secondary.bright}}"
 
-# network
-theme[download_start] = "{{ansi.blue}}"
-theme[download_mid]   = "{{bright.blue}}"
-theme[download_end]   = "{{ansi.yellow}}"
+# network (distinct but not semantic-danger)
+theme[download_start]    = "{{accent.secondary.soft}}"
+theme[download_mid]      = "{{accent.secondary.base}}"
+theme[download_end]      = "{{accent.primary.base}}"
 
-theme[upload_start]   = "{{ansi.magenta}}"
-theme[upload_mid]     = "{{ansi.cyan}}"
-theme[upload_end]     = "{{bright.yellow}}"
+theme[upload_start]      = "{{accent.tertiary.soft}}"
+theme[upload_mid]        = "{{accent.tertiary.base}}"
+theme[upload_end]        = "{{accent.primary.bright}}"
 
-# process
-theme[process_start]  = "{{ansi.blue}}"
-theme[process_mid]    = "{{bright.blue}}"
-theme[process_end]    = "{{bright.cyan}}"
+# process (neutral activity → use secondary)
+theme[process_start]     = "{{accent.secondary.soft}}"
+theme[process_mid]       = "{{accent.secondary.base}}"
+theme[process_end]       = "{{accent.secondary.bright}}"

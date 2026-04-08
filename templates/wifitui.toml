@@ -1,5 +1,5 @@
-Primary = "{{accent.primary_bright}}"
-Subtle = "{{accent.secondary_soft}}"
+Primary = "{{accent.primary.bright}}"
+Subtle = "{{accent.secondary.soft}}"
 Success = "{{status.success}}"
 Error = "{{status.error}}"
 
@@ -17,3 +17,4 @@ NetworkSecureIcon = "󰌾 "
 NetworkOpenIcon = "󰿆 "
 NetworkUnknownIcon = " "
 NetworkSavedIcon = " "
+
