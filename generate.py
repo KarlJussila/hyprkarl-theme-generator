@@ -16,7 +16,7 @@ PALETTES_DIR = ROOT / "palettes"
 BASE_TEMPLATES = ROOT / "templates"
 OUTPUT_DIR = ROOT / "output"
 
-TEMPLATE_EXTENSIONS = {".theme", ".toml", ".lua", ".ini", ".conf", ".rasi", ".css"}
+TEMPLATE_EXTENSIONS = {".theme", ".toml", ".lua", ".ini", ".conf", ".rasi", ".css", ".svg"}
 
 
 def collect_templates(palette_templates: Path, base_templates: Path):

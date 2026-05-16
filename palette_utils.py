@@ -2,9 +2,19 @@ import yaml
 import re
 import colorsys
 import math
+import copy
 from typing import Dict, Any, Tuple, Callable, Optional, Union
 import colour # Import the colour library
 import jinja2
+
+# Regex to parse Jinja2 expressions like {{ ... }}
+EXPR_PATTERN = re.compile(r"\{\{(.*?)\}\}")
+
+# Regex to parse function calls within a Jinja2 expression (simplified)
+# This captures function name and arguments. It's not a full parser and assumes
+# arguments are simple or already resolved Jinja2 expressions.
+# It's designed to handle cases like 'function(arg1, arg2)'
+FUNCTION_CALL_PARSE = re.compile(r"^\s*(\w+)\s*\((.*)\)\s*$")
 
 # Configure logging for the templating engine
 import logging
@@ -209,11 +219,30 @@ def resolve_recursive(obj: Any, context: Dict[str, Any]) -> Any:
     return obj
 
 
+def resolve_recursive_in_place(obj: Any, root_context: Dict[str, Any]) -> Any:
+    """Resolve nested values against the progressively updated palette for this pass."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            obj[k] = resolve_recursive_in_place(v, root_context)
+        return obj
+    if isinstance(obj, list):
+        for i, v in enumerate(obj):
+            obj[i] = resolve_recursive_in_place(v, root_context)
+        return obj
+    if isinstance(obj, str) and "{{" in obj:
+        try:
+            return env.from_string(obj).render(root_context)
+        except Exception:
+            return obj
+    return obj
+
+
 def resolve_palette(palette: Dict[str, Any], max_depth: int = 10) -> Dict[str, Any]:
     """Resolves all derived expressions in the palette using multiple passes."""
-    current = palette
+    current = copy.deepcopy(palette)
     for _ in range(max_depth):
-        new = resolve_recursive(current, current)
+        new = copy.deepcopy(current)
+        resolve_recursive_in_place(new, new)
         if new == current:
             return new
         current = new
