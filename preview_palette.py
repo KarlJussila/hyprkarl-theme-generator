@@ -22,13 +22,13 @@ def fgbg(fgcolor, bgcolor, text):
 def divider(palette, title):
     line = "─" * 60
     print()
-    print(fg(palette["accent.primary_bright"], f"{title}"))
+    print(fg(palette["accent.primary.bright"], f"{title}"))
     print(fg(palette["base.foreground_dim"], line))
 
 
 def preview_prompt(palette):
     divider(palette, "Shell Prompt")
-    user = fg(palette["accent.primary_soft"], "karl")
+    user = fg(palette["accent.primary.soft"], "karl")
     host = fg(palette["ansi.blue"], "hyprbox")
     path = fg(palette["ansi.cyan"], "~/projects/theme-generator")
     print(f"{user}@{host} {path}")

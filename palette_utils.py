@@ -4,46 +4,11 @@ import colorsys
 import math
 from typing import Dict, Any, Tuple, Callable, Optional, Union
 import colour # Import the colour library
+import jinja2
 
 # Configure logging for the templating engine
 import logging
 templating_logger = logging.getLogger(__name__)
-
-# ------------------------------------------------
-# Palette loading / flattening
-# ------------------------------------------------
-
-def flatten(d: Dict[str, Any], prefix: str = "") -> Dict[str, Any]:
-    """Flattens a nested dictionary into a dot-notated flat dictionary."""
-    result = {}
-    for k, v in d.items():
-        if isinstance(v, dict):
-            result.update(flatten(v, prefix + k + "."))
-        else:
-            result[prefix + k] = v
-    return result
-
-
-def load_palette(path: Union[str, Any]) -> Dict[str, Any]:
-    """Loads a YAML palette file, flattens it, and resolves all expressions."""
-    with open(path, 'r') as f:
-        palette_raw = yaml.safe_load(f)
-
-    flat = flatten(palette_raw)
-
-    # Auto-generate bright versions if missing
-    ansi = {k.split(".")[1]: v for k, v in flat.items() if k.startswith("ansi.")}
-    if ansi:
-        for name, color in ansi.items():
-            bright_key = f"bright.{name}"
-            if bright_key not in flat:
-                # Use lighten for auto-bright colors now that brighten is removed
-                flat[bright_key] = lighten(color, 20)
-
-    flat = resolve_palette(flat)
-    flat.update(generate_xterm256())
-
-    return flat
 
 # ------------------------------------------------
 # Format colors
@@ -54,7 +19,6 @@ def clamp(v: float) -> int:
 
 def hex_to_rgb(hexcolor: str) -> Tuple[int, int, int]:
     """Converts a hex color string to an RGB tuple (0-255)."""
-    # Use colour library for robust hex parsing
     try:
         rgb_c = colour.Color(hexcolor).rgb
         return (clamp(rgb_c[0] * 255), clamp(rgb_c[1] * 255), clamp(rgb_c[2] * 255))
@@ -66,6 +30,20 @@ def hex_to_rgb(hexcolor: str) -> Tuple[int, int, int]:
 def rgb_to_hex(r: int, g: int, b: int) -> str:
     """Converts an RGB tuple (0-255) to a hex color string."""
     return colour.Color(rgb=(r/255, g/255, b/255)).hex_l
+
+
+def luminance(hexcolor: str) -> float:
+    """Calculates the relative luminance of a color (0.0 to 1.0)."""
+    try:
+        return colour.Color(hexcolor).luminance
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Could not get luminance for color {hexcolor}")
+        return 0.0
+
+
+# ------------------------------------------------
+# Jinja2 Environment Setup & Color Functions
+# ------------------------------------------------
 
 def rgba(hexcolor: str, alpha: float = 1.0) -> str:
     r, g, b = hex_to_rgb(hexcolor)
@@ -79,20 +57,6 @@ def strip_hash(hexcolor: str) -> str:
 
 def hyprrgb(hexcolor: str) -> str:
     return f"rgb({hexcolor.lstrip('#')})"
-
-# ------------------------------------------------
-# Color math with 'colour' library
-# ------------------------------------------------
-
-def color_distance(a: str, b: str) -> float:
-    # Using Euclidean distance in CIELAB for perceptual accuracy
-    try:
-        color_a = colour.Color(a).lab
-        color_b = colour.Color(b).lab
-        return math.sqrt((color_a.L - color_b.L)**2 + (color_a.a - color_b.a)**2 + (color_a.b - color_b.b)**2)
-    except (ValueError, AttributeError):
-        templating_logger.error(f"Could not calculate distance for colors {a}, {b}")
-        return float('inf')
 
 
 def lighten(hexcolor: str, percent: float) -> str:
@@ -151,18 +115,6 @@ def rotate(hexcolor: str, degrees: float) -> str:
         templating_logger.error(f"Failed to rotate color {hexcolor} by {degrees} degrees")
         return hexcolor
 
-# ------------------------------------------------
-# Contrast check with 'colour' library luminance
-# ------------------------------------------------
-
-def luminance(hexcolor: str) -> float:
-    """Calculates the relative luminance of a color (0.0 to 1.0)."""
-    try:
-        return colour.Color(hexcolor).luminance
-    except (ValueError, AttributeError):
-        templating_logger.error(f"Could not get luminance for color {hexcolor}")
-        return 0.0
-
 
 def contrast(c1: str, c2: str) -> float:
     l1 = luminance(c1)
@@ -206,112 +158,144 @@ def ensure_contrast(fg: str, bg: str, target: float = 4.5) -> str:
         templating_logger.error(f"Could not ensure contrast for fg={fg}, bg={bg}, target={target}")
         return fg
 
+# Initialize Jinja2 Environment
+env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+
+COLOR_FUNCTIONS = {
+    "rgba": rgba,
+    "strip_hash": strip_hash,
+    "hyprrgb": hyprrgb,
+    "lighten": lighten,
+    "darken": darken,
+    "mix": mix,
+    "saturate": saturate,
+    "rotate": rotate,
+    "ensure_contrast": ensure_contrast,
+    "contrast": contrast,
+    "luminance": luminance,
+}
+
+env.globals.update(COLOR_FUNCTIONS)
+env.filters.update(COLOR_FUNCTIONS)
+
+
 # ------------------------------------------------
-# Template expressions (Single-Pass)
+# Palette loading & Recursive Resolution
 # ------------------------------------------------
 
-EXPR_PATTERN = re.compile(r"\{\{(.*?)\}\}")
+def flatten(d: Dict[str, Any], prefix: str = "") -> Dict[str, Any]:
+    """Flattens a nested dictionary into a dot-notated flat dictionary."""
+    result = {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            result.update(flatten(v, prefix + k + "."))
+        else:
+            result[prefix + k] = v
+    return result
 
-def render_template(text: str, palette: Dict[str, Any]) -> str:
-    """Renders all template expressions in a single regex pass."""
-    
-    def evaluate_expression(expr_content: str) -> str:
-        paren_start = expr_content.find("(")
-        if paren_start != -1 and expr_content.endswith(")"):
-            name = expr_content[:paren_start].strip()
-            args_str = expr_content[paren_start + 1 : -1].strip()
-            
-            args = [a.strip() for a in args_str.split(",") if a.strip()]
-            
-            resolved_args = []
-            for arg in args:
-                if arg in palette:
-                    resolved_args.append(palette[arg])
-                else:
-                    try:
-                        resolved_args.append(float(arg))
-                    except ValueError:
-                        resolved_args.append(arg)
 
-            if name == "rgba":
-                if len(resolved_args) < 1: raise ValueError("rgba() requires at least one argument (color)")
-                return rgba(resolved_args[0], resolved_args[1] if len(resolved_args) > 1 else 1.0)
-            elif name == "strip_hash":
-                if len(resolved_args) < 1: raise ValueError("strip_hash() requires one argument (color)")
-                return strip_hash(resolved_args[0])
-            elif name == "hyprrgb":
-                if len(resolved_args) < 1: raise ValueError("hyprrgb() requires one argument (color)")
-                return hyprrgb(resolved_args[0])
-            elif name == "lighten":
-                if len(resolved_args) < 2: raise ValueError("lighten() requires two arguments (color, percent)")
-                return lighten(resolved_args[0], resolved_args[1])
-            elif name == "darken":
-                if len(resolved_args) < 2: raise ValueError("darken() requires two arguments (color, percent)")
-                return darken(resolved_args[0], resolved_args[1])
-            elif name == "mix":
-                if len(resolved_args) < 3: raise ValueError("mix() requires three arguments (color1, color2, percent)")
-                return mix(resolved_args[0], resolved_args[1], resolved_args[2])
-            elif name == "saturate":
-                if len(resolved_args) < 2: raise ValueError("saturate() requires two arguments (color, percent)")
-                return saturate(resolved_args[0], resolved_args[1])
-            elif name == "rotate":
-                if len(resolved_args) < 2: raise ValueError("rotate() requires two arguments (color, degrees)")
-                return rotate(resolved_args[0], resolved_args[1])
-            elif name == "ensure_contrast":
-                if len(resolved_args) < 3: raise ValueError("ensure_contrast() requires three arguments (fg, bg, target_ratio)")
-                return ensure_contrast(resolved_args[0], resolved_args[1], resolved_args[2])
-            else:
-                templating_logger.warning(f"Unknown function: {name}")
-                return f"{{{{{expr_content}}}}}"
-
-        if expr_content in palette:
-            return str(palette[expr_content])
-        
-        templating_logger.warning(f"Variable or function not found: {expr_content}")
-        return f"{{{{{expr_content}}}}}"
-
-    def replace_match(match: re.Match) -> str:
-        expr_content = match.group(1)
+def resolve_recursive(obj: Any, context: Dict[str, Any]) -> Any:
+    """Recursively resolves Jinja2 expressions in strings within a data structure."""
+    if isinstance(obj, str) and "{{" in obj:
         try:
-            return evaluate_expression(expr_content)
+            return env.from_string(obj).render(context)
         except Exception as e:
-            templating_logger.error(f"Error evaluating '{{{{{expr_content}}}}}': {e}")
-            return f"{{{{{expr_content}}}}}"
+            # If resolution fails (e.g. variable not yet available), keep as-is for next pass
+            return obj
+    elif isinstance(obj, dict):
+        return {k: resolve_recursive(v, context) for k, v in obj.items()}
+    elif isinstance(obj, list):
+        return [resolve_recursive(v, context) for v in obj]
+    return obj
 
-    return EXPR_PATTERN.sub(replace_match, text)
-
-
-# ------------------------------------------------
-# Resolve derived palette expressions
-# ------------------------------------------------
 
 def resolve_palette(palette: Dict[str, Any], max_depth: int = 10) -> Dict[str, Any]:
-    """Resolves nested references in the palette with cycle detection."""
-    
+    """Resolves all derived expressions in the palette using multiple passes."""
+    current = palette
     for _ in range(max_depth):
-        changed = False
-        for k, v in palette.items():
-            if isinstance(v, str) and "{{" in v:
-                try:
-                    new = render_template(v, palette)
-                    if new != v:
-                        palette[k] = new
-                        changed = True
-                except (KeyError, RuntimeError, ValueError, TypeError):
-                    continue
-        
-        if not changed:
-            return palette
-
-    unresolved = [k for k, v in palette.items() if isinstance(v, str) and "{{" in v]
+        new = resolve_recursive(current, current)
+        if new == current:
+            return new
+        current = new
+    
+    # Check for unresolved expressions
+    flat = flatten(current)
+    unresolved = [k for k, v in flat.items() if isinstance(v, str) and "{{" in v]
     if unresolved:
         templating_logger.warning(f"Circular dependency or too deep nesting in palette for keys: {unresolved}")
     
-    return palette
+    return current
+
+
+def load_palette(path: Union[str, Any]) -> Dict[str, Any]:
+    """Loads a YAML palette file, resolves all expressions, and returns a flat dictionary."""
+    with open(path, 'r') as f:
+        palette = yaml.safe_load(f)
+
+    # Auto-generate bright versions if missing
+    if "ansi" in palette:
+        if "bright" not in palette:
+            palette["bright"] = {}
+        for name in palette["ansi"]:
+            if name not in palette["bright"]:
+                # Use a template string for deferred resolution
+                palette["bright"][name] = f"{{{{ ansi.{name} | lighten(20) }}}}"
+
+    # Resolve recursively (returns nested dict)
+    palette = resolve_palette(palette)
+    
+    # Generate flattened version for templates and xterm
+    flat = flatten(palette)
+    flat.update(generate_xterm256())
+
+    return flat
+
+
+def render_template(text: str, palette: Dict[str, Any]) -> str:
+    """Renders a template string using the provided palette context."""
+    # Jinja2 handles dot notation in templates automatically if we provide a nested dict.
+    # However, our palette is currently flattened. 
+    # To support {{base.background}} in Jinja2 with a flat dict, we either need a nested dict
+    # OR we use the flat keys. Jinja2 doesn't naturally resolve 'base.background' as a key
+    # if it's a flat string in the context.
+    
+    # To be safe and flexible, we'll provide BOTH the flat keys and the nested structure.
+    context = dict(palette)
+    
+    # Re-construct nested structure for Jinja2's native dot access
+    nested = {}
+    for k, v in palette.items():
+        parts = k.split('.')
+        d = nested
+        for part in parts[:-1]:
+            if part not in d:
+                d[part] = {}
+            d = d[part]
+        d[parts[-1]] = v
+    
+    context.update(nested)
+    
+    try:
+        return env.from_string(text).render(context)
+    except Exception as e:
+        templating_logger.error(f"Template rendering failed: {e}")
+        return text
+
 
 # ------------------------------------------------
 # xterm 256 colors
 # ------------------------------------------------
+
+def color_distance(a: str, b: str) -> float:
+    # Using Euclidean distance in CIELAB for perceptual accuracy
+    try:
+        color_a = colour.Color(a).lab
+        color_b = colour.Color(b).lab
+        return math.sqrt((color_a.L - color_b.L)**2 + (color_a.a - color_b.a)**2 + (color_a.b - color_b.b)**2)
+    except (ValueError, AttributeError):
+        templating_logger.error(f"Could not calculate distance for colors {a}, {b}")
+        return float('inf')
+
 
 def generate_xterm256() -> Dict[str, str]:
     colors = {}
