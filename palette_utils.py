@@ -280,7 +280,7 @@ def load_palette(path: Union[str, Any]) -> Dict[str, Any]:
     return flat
 
 
-def render_template(text: str, palette: Dict[str, Any]) -> str:
+def render_template(text: str, palette: Dict[str, Any], raise_on_error: bool = False) -> str:
     """Renders a template string using the provided palette context."""
     # Jinja2 handles dot notation in templates automatically if we provide a nested dict.
     # However, our palette is currently flattened. 
@@ -308,6 +308,8 @@ def render_template(text: str, palette: Dict[str, Any]) -> str:
         return env.from_string(text).render(context)
     except Exception as e:
         templating_logger.error(f"Template rendering failed: {e}")
+        if raise_on_error:
+            raise
         return text
 
 
