@@ -32,7 +32,7 @@ LEGACY_GTK_OUTPUT_PATHS = (
     Path("index.theme"),
 )
 
-TEMPLATE_EXTENSIONS = {".theme", ".toml", ".lua", ".ini", ".conf", ".rasi", ".css", ".svg"}
+TEMPLATE_EXTENSIONS = {".theme", ".toml", ".lua", ".ini", ".conf", ".rasi", ".css", ".scss", ".svg"}
 
 
 class GenerationError(RuntimeError):
