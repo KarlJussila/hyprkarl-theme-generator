@@ -1,10 +1,13 @@
+import os
+import tempfile
 import yaml
 import re
 import colorsys
 import math
 import copy
+from pathlib import Path
 from typing import Dict, Any, Tuple, Callable, Optional, Union
-import colour # Import the colour library
+import colour
 import jinja2
 
 # Regex to parse Jinja2 expressions like {{ ... }}
@@ -280,18 +283,18 @@ def load_palette(path: Union[str, Any]) -> Dict[str, Any]:
     return flat
 
 
+def write_atomic_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", delete=False, dir=path.parent) as handle:
+        handle.write(text)
+        temp_name = handle.name
+    os.replace(temp_name, path)
+
+
 def render_template(text: str, palette: Dict[str, Any], raise_on_error: bool = False) -> str:
-    """Renders a template string using the provided palette context."""
-    # Jinja2 handles dot notation in templates automatically if we provide a nested dict.
-    # However, our palette is currently flattened. 
-    # To support {{base.background}} in Jinja2 with a flat dict, we either need a nested dict
-    # OR we use the flat keys. Jinja2 doesn't naturally resolve 'base.background' as a key
-    # if it's a flat string in the context.
-    
-    # To be safe and flexible, we'll provide BOTH the flat keys and the nested structure.
+    # Provide both flat keys (base.background) and nested structure (base → background)
+    # so templates can use either form.
     context = dict(palette)
-    
-    # Re-construct nested structure for Jinja2's native dot access
     nested = {}
     for k, v in palette.items():
         parts = k.split('.')

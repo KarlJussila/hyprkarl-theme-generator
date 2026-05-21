@@ -1,9 +1,7 @@
 import argparse
 import logging
-import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 from colloid import (
@@ -11,7 +9,7 @@ from colloid import (
     ColloidBuildError,
     build_colloid_theme,
 )
-from palette_utils import load_palette, render_template
+from palette_utils import load_palette, render_template, write_atomic_text
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -39,46 +37,33 @@ class GenerationError(RuntimeError):
     pass
 
 
-def is_hidden_template_path(relative_path: Path) -> bool:
+def _is_hidden_template_path(relative_path: Path) -> bool:
     return any(part.startswith(".") for part in relative_path.parts)
 
 
-def collect_templates(palette_templates: Path, base_templates: Path):
+def _scan_template_dir(root: Path) -> dict:
     files = {}
-
-    if base_templates.exists():
-        for path in base_templates.rglob("*"):
-            if not path.is_file():
-                continue
-
-            rel = path.relative_to(base_templates)
-            if is_hidden_template_path(rel):
-                continue
-
-            files[rel] = path
-    else:
-        logger.warning(f"Base templates directory not found: {base_templates}")
-
-    if palette_templates.exists():
-        for path in palette_templates.rglob("*"):
-            if not path.is_file():
-                continue
-
-            rel = path.relative_to(palette_templates)
-            if is_hidden_template_path(rel):
-                continue
-
-            files[rel] = path
-
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if _is_hidden_template_path(rel):
+            continue
+        files[rel] = path
     return files
 
 
-def _write_atomic_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", delete=False, dir=path.parent) as handle:
-        handle.write(text)
-        temp_name = handle.name
-    os.replace(temp_name, path)
+def collect_templates(palette_templates: Path, base_templates: Path):
+    if base_templates.exists():
+        files = _scan_template_dir(base_templates)
+    else:
+        logger.warning(f"Base templates directory not found: {base_templates}")
+        files = {}
+
+    if palette_templates.exists():
+        files.update(_scan_template_dir(palette_templates))
+
+    return files
 
 
 def resolve_icon_theme_name(files, render_context: dict) -> str:
@@ -112,7 +97,7 @@ def render_visible_templates(files, palette, out_root: Path) -> None:
             except Exception as exc:
                 raise GenerationError(f"Failed to render {rel_path}: {exc}") from exc
 
-            _write_atomic_text(out_path, rendered)
+            write_atomic_text(out_path, rendered)
             continue
 
         logger.info(f"Copying {rel_path}")
@@ -138,7 +123,7 @@ def render_gtk_theme_templates(files, palette, bundle_root: Path) -> None:
         except Exception as exc:
             raise GenerationError(f"Failed to render {rel_path}: {exc}") from exc
 
-        _write_atomic_text(out_path, rendered)
+        write_atomic_text(out_path, rendered)
 
 
 def copy_gtk_theme_payload(source_root: Path, bundle_root: Path) -> None:
@@ -148,9 +133,7 @@ def copy_gtk_theme_payload(source_root: Path, bundle_root: Path) -> None:
             raise GenerationError(f"Missing generated GTK payload directory: {gtk_dir_name}")
 
         destination_dir = bundle_root / gtk_dir_name
-        if destination_dir.exists():
-            shutil.rmtree(destination_dir)
-
+        shutil.rmtree(destination_dir, ignore_errors=True)
         shutil.copytree(source_dir, destination_dir)
 
         settings_path = destination_dir / "settings.ini"
@@ -190,9 +173,7 @@ def generate(palette_name: str, output_path: Path = None):
     out_root.mkdir(parents=True, exist_ok=True)
     remove_legacy_gtk_output(out_root)
     for gtk_dir_name in ("gtk-3.0", "gtk-4.0", GTK_THEME_BUNDLE_DIR):
-        target_dir = out_root / gtk_dir_name
-        if target_dir.exists():
-            shutil.rmtree(target_dir)
+        shutil.rmtree(out_root / gtk_dir_name, ignore_errors=True)
 
     render_visible_templates(files, render_context, out_root)
 

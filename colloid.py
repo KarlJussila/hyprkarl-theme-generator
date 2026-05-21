@@ -1,12 +1,11 @@
 import logging
-import os
 import re
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-from palette_utils import render_template
+from palette_utils import render_template, write_atomic_text
 
 logger = logging.getLogger(__name__)
 
@@ -52,14 +51,6 @@ def render_internal_colloid_palette(
         raise ColloidBuildError(
             f"Failed to render Colloid palette template {template_relative_path}: {exc}"
         ) from exc
-
-
-def _write_atomic_text(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", delete=False, dir=path.parent) as handle:
-        handle.write(text)
-        temp_name = handle.name
-    os.replace(temp_name, path)
 
 
 def _copy_vendor_workspace(workspace_root: Path) -> None:
@@ -151,7 +142,7 @@ def _replace_svg_colors(path: Path, replacements: dict) -> None:
     text = path.read_text()
     for source, target in replacements.items():
         text = text.replace(source, target)
-    path.write_text(text)
+    write_atomic_text(path, text)
 
 
 def _copy_and_recolor_assets(workspace_root: Path, output_root: Path, palette_vars: dict) -> None:
@@ -172,9 +163,7 @@ def _copy_and_recolor_assets(workspace_root: Path, output_root: Path, palette_va
         assets_dest = gtk_dir / "assets"
         thumbnail_dest = gtk_dir / "thumbnail.png"
 
-        if assets_dest.exists():
-            shutil.rmtree(assets_dest)
-
+        shutil.rmtree(assets_dest, ignore_errors=True)
         shutil.copytree(assets_source, assets_dest)
         for svg_path in symbolics_source.glob("*.svg"):
             shutil.copy2(svg_path, assets_dest / svg_path.name)
@@ -240,9 +229,9 @@ def build_colloid_theme(
         gtk3_text = gtk3_css.read_text()
         gtk4_text = gtk4_css.read_text()
 
-        _write_atomic_text(gtk3_output / "gtk.css", gtk3_text)
-        _write_atomic_text(gtk3_output / "gtk-dark.css", gtk3_text)
-        _write_atomic_text(gtk4_output / "gtk.css", gtk4_text)
-        _write_atomic_text(gtk4_output / "gtk-dark.css", gtk4_text)
+        write_atomic_text(gtk3_output / "gtk.css", gtk3_text)
+        write_atomic_text(gtk3_output / "gtk-dark.css", gtk3_text)
+        write_atomic_text(gtk4_output / "gtk.css", gtk4_text)
+        write_atomic_text(gtk4_output / "gtk-dark.css", gtk4_text)
 
         _copy_and_recolor_assets(workspace_root, output_root, palette_vars)
