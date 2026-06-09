@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from palette_utils import render_template, write_atomic_text
+from palette_utils import build_jinja2_context, render_template, resolve_reference_map, write_atomic_text
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +45,9 @@ def render_internal_colloid_palette(
     template_relative_path: Path = COLLOID_INTERNAL_TEMPLATE,
 ) -> str:
     source_path = resolve_internal_template(palette_templates, base_templates, template_relative_path)
+    context = build_jinja2_context({**palette, "palette_name": palette_name})
     try:
-        return render_template(source_path.read_text(), {**palette, "palette_name": palette_name}, raise_on_error=True)
+        return render_template(source_path.read_text(), context, raise_on_error=True)
     except Exception as exc:
         raise ColloidBuildError(
             f"Failed to render Colloid palette template {template_relative_path}: {exc}"
@@ -103,32 +104,15 @@ def _parse_palette_variables(rendered_palette: str) -> dict:
     raw = {}
     for line in rendered_palette.splitlines():
         match = SCSS_VAR_RE.match(line)
-        if not match:
-            continue
-        raw[match.group(1)] = match.group(2).strip()
+        if match:
+            raw[match.group(1)] = match.group(2).strip()
 
-    resolved = {}
-    pending = dict(raw)
-    for _ in range(len(pending) + 1):
-        progress = False
-        for name, value in list(pending.items()):
-            if HEX_COLOR_RE.fullmatch(value):
-                resolved[name] = value.lower()
-                del pending[name]
-                progress = True
-                continue
-
-            if value.startswith("$"):
-                ref = value[1:]
-                if ref in resolved:
-                    resolved[name] = resolved[ref]
-                    del pending[name]
-                    progress = True
-
-        if not pending or not progress:
-            break
-
-    return resolved
+    resolved = resolve_reference_map(
+        raw,
+        is_terminal=lambda v: bool(HEX_COLOR_RE.fullmatch(v)),
+        deref=lambda v, res: res.get(v[1:]) if v.startswith("$") else None,
+    )
+    return {k: v.lower() for k, v in resolved.items()}
 
 
 def _require_palette_color(palette_vars: dict, name: str) -> str:

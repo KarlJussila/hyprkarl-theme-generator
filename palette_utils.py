@@ -291,22 +291,27 @@ def write_atomic_text(path: Path, text: str) -> None:
     os.replace(temp_name, path)
 
 
-def render_template(text: str, palette: Dict[str, Any], raise_on_error: bool = False) -> str:
-    # Provide both flat keys (base.background) and nested structure (base → background)
-    # so templates can use either form.
-    context = dict(palette)
-    nested = {}
-    for k, v in palette.items():
-        parts = k.split('.')
+def build_jinja2_context(flat_palette: Dict[str, Any]) -> Dict[str, Any]:
+    """Convert a flat palette dict to a Jinja2-ready context with both flat and nested keys.
+
+    Call once per generation run and pass the result to all render_template calls.
+    """
+    context = dict(flat_palette)
+    nested: Dict[str, Any] = {}
+    for k, v in flat_palette.items():
+        parts = k.split(".")
         d = nested
         for part in parts[:-1]:
             if part not in d:
                 d[part] = {}
             d = d[part]
         d[parts[-1]] = v
-    
     context.update(nested)
-    
+    return context
+
+
+def render_template(text: str, context: Dict[str, Any], raise_on_error: bool = False) -> str:
+    """Render a Jinja2 template against a pre-built context (from build_jinja2_context)."""
     try:
         return env.from_string(text).render(context)
     except Exception as e:
@@ -314,6 +319,37 @@ def render_template(text: str, palette: Dict[str, Any], raise_on_error: bool = F
         if raise_on_error:
             raise
         return text
+
+
+def resolve_reference_map(
+    raw: Dict[str, str],
+    is_terminal: Callable[[str], bool],
+    deref: Callable[[str, Dict[str, str]], Optional[str]],
+) -> Dict[str, str]:
+    """Iteratively resolve a flat str→str map until stable or no further progress.
+
+    is_terminal(value) → True when a value needs no further resolution.
+    deref(value, resolved) → the resolved string, or None if not yet resolvable.
+    Unresolvable entries (circular or missing refs) are omitted from the output.
+    """
+    resolved: Dict[str, str] = {}
+    pending = dict(raw)
+    for _ in range(len(pending) + 1):
+        progress = False
+        for name, value in list(pending.items()):
+            if is_terminal(value):
+                resolved[name] = value
+                del pending[name]
+                progress = True
+                continue
+            target = deref(value, resolved)
+            if target is not None:
+                resolved[name] = target
+                del pending[name]
+                progress = True
+        if not pending or not progress:
+            break
+    return resolved
 
 
 # ------------------------------------------------

@@ -4,6 +4,7 @@
 // Core colors
 $text: {{ui.text_secondary}};
 $surface: {{base.background}};
+$background: {{base.background}}00; // bar window fill; trailing 00 = fully transparent so only islands paint. Raise the alpha for a solid bar.
 $accent: {{accent.primary.bright}};
 $border: {{base.surface_alt}};
 $error: {{status.error}};

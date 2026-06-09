@@ -9,7 +9,7 @@ from colloid import (
     ColloidBuildError,
     build_colloid_theme,
 )
-from palette_utils import load_palette, render_template, write_atomic_text
+from palette_utils import build_jinja2_context, load_palette, render_template, write_atomic_text
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
@@ -64,6 +64,19 @@ def collect_templates(palette_templates: Path, base_templates: Path):
         files.update(_scan_template_dir(palette_templates))
 
     return files
+
+
+def build_render_context(palette_name: str, files: dict, palette: dict) -> dict:
+    """Assemble the complete Jinja2 render context from a loaded palette.
+
+    Builds the flat+nested context once, then adds the two generation-time
+    metadata keys (palette_name, icon_theme_name). Pass the result to all
+    render_template calls for this generation run.
+    """
+    context = build_jinja2_context(palette)
+    context["palette_name"] = palette_name
+    context["icon_theme_name"] = resolve_icon_theme_name(files, context)
+    return context
 
 
 def resolve_icon_theme_name(files, render_context: dict) -> str:
@@ -163,11 +176,8 @@ def generate(palette_name: str, output_path: Path = None):
     except Exception as exc:
         raise GenerationError(f"Failed to load palette: {exc}") from exc
 
-    render_context = dict(palette)
-    render_context["palette_name"] = palette_name
-
     files = collect_templates(palette_templates, BASE_TEMPLATES)
-    render_context["icon_theme_name"] = resolve_icon_theme_name(files, render_context)
+    render_context = build_render_context(palette_name, files, palette)
 
     out_root = output_path or (OUTPUT_DIR / palette_name)
     out_root.mkdir(parents=True, exist_ok=True)
