@@ -1,2 +1,3 @@
-output/*
-vendor/*
+# Vendored Colloid GTK source — exclude from language stats and collapse diffs
+vendor/** linguist-vendored
+vendor/** -diff
